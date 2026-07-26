@@ -1681,7 +1681,7 @@ static void show_token_refresh_dialog(void)
     
     // Message label
     lv_obj_t *label = lv_label_create(g_token_refresh_dialog);
-    lv_label_set_text(label, "OAuth token refresh failed.\nCheck your network connection.");
+    lv_label_set_text(label, "OAuth token expired or revoked.\nPlease re-authorize in Settings.");
     lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
     lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 20);
     

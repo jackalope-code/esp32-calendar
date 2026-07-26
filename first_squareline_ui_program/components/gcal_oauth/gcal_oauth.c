@@ -82,12 +82,14 @@ esp_err_t gcal_oauth_init(void)
                     if (wifi_has_ip()) {
                         ESP_LOGI(TAG, "WiFi connected, attempting token refresh");
                         esp_err_t refresh_err = gcal_oauth_refresh_token();
-                        if (refresh_err != ESP_OK) {
+                        if (refresh_err == ESP_OK) {
+                            s_needs_token_refresh = false;
+                        } else if (refresh_err == ESP_ERR_NOT_SUPPORTED) {
+                            ESP_LOGW(TAG, "Refresh token invalid; re-authorization required");
+                            s_needs_token_refresh = false;
+                        } else {
                             ESP_LOGW(TAG, "Token refresh failed: %s (tokens preserved, will retry later)", esp_err_to_name(refresh_err));
                             s_needs_token_refresh = true;
-                            // Do not clear tokens - user can retry manually or it will retry on next startup with WiFi
-                        } else {
-                            s_needs_token_refresh = false;
                         }
                     } else {
                         ESP_LOGW(TAG, "WiFi not connected, skipping token refresh (will retry when WiFi connects)");
@@ -516,6 +518,24 @@ esp_err_t gcal_oauth_refresh_token(void)
     
     if (status != 200) {
         ESP_LOGE(TAG, "Token refresh failed with HTTP status %d", status);
+
+        cJSON *json = cJSON_Parse(buffer);
+        if (json) {
+            cJSON *error = cJSON_GetObjectItem(json, "error");
+            cJSON *error_desc = cJSON_GetObjectItem(json, "error_description");
+            if (error && cJSON_IsString(error)) {
+                ESP_LOGE(TAG, "OAuth refresh error: %s - %s", error->valuestring,
+                         (error_desc && cJSON_IsString(error_desc)) ? error_desc->valuestring : "no description");
+                if (strcmp(error->valuestring, "invalid_grant") == 0) {
+                    ESP_LOGW(TAG, "Refresh token expired or revoked; clearing stored tokens");
+                    cJSON_Delete(json);
+                    gcal_oauth_logout();
+                    return ESP_ERR_NOT_SUPPORTED;
+                }
+            }
+            cJSON_Delete(json);
+        }
+
         return ESP_FAIL;
     }
     
