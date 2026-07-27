@@ -196,7 +196,7 @@ esp_err_t gcal_oauth_start_device_flow(char *out_device_code, char *out_verifica
     // Build request body with Google Calendar scope
     char post_data[512];
     snprintf(post_data, sizeof(post_data),
-             "client_id=%s&scope=https://www.googleapis.com/auth/calendar",
+             "client_id=%s&scope=https://www.googleapis.com/auth/calendar.readonly",
              client_id);
     
     ESP_LOGI(TAG, "Request body: %s", post_data);
