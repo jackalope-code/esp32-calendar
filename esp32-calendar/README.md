@@ -194,13 +194,13 @@ If the refresh POST returns HTTP 400 with `invalid_grant`, the stored tokens are
 
 The Chronodot (DS3231) is the time source. It has a battery, so a clock that has already been set keeps running across power-off. This firmware does not use NTP or other time servers.
 
-At startup, after the LCD init brings up I2C, the device reads the Chronodot. If the DS3231 oscillator-stop flag is clear and the stored date is valid, that time is copied into the ESP system clock. Screen1, the calendar's "today" date, and OAuth expiry checks then use that time.
+At startup, after the LCD init brings up I2C, the device reads the Chronodot. If the DS3231 oscillator-stop flag is clear and the stored date is valid, that local time is converted to UTC with the saved timezone and daylight-saving setting, then copied into the ESP system clock. Screen1, the calendar's "today" date, and OAuth expiry checks then use that time. OAuth initialization runs after this Chronodot read.
 
 If the oscillator-stop flag is set, the I2C read fails, or the stored date is invalid, the clock is treated as unset. After the UI loads, a dialog asks to set the date and time. **Set Clock** opens the date/time screen. **Later** dismisses the dialog. The same screen is available from Settings with **Set date and time**. Saving writes the Chronodot, clears the oscillator-stop flag, and updates the system clock.
 
 While the device is running, the Chronodot is read about every five seconds. When the minute changes, the system clock is set from the Chronodot again so it stays aligned with the RTC.
 
-The Chronodot stores the date and time entered on the device. The firmware does not convert that value through a timezone or daylight-saving rule, and it does not contact a time server.
+The Chronodot stores the local date and time entered on the device. Settings includes **Set timezone**. The default is Mountain Time (MST) with daylight-saving adjustment on. The timezone and the daylight-saving checkbox are stored in NVS namespace `tz_cfg`. When the checkbox is on and the selected zone observes US daylight saving time, the conversion adds one hour during daylight saving time. Hawaii, Arizona, and UTC do not observe that rule. The firmware does not contact a time server.
 
 Until the clock is set, Screen1 may not show a valid time, and OAuth cannot trust a stored access-token expiry.
 

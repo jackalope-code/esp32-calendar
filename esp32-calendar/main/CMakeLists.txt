@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "waveshare_rgb_lcd_port.c" "main.c" "lvgl_port.c" "wifi_manager.c"
+    SRCS "waveshare_rgb_lcd_port.c" "main.c" "lvgl_port.c" "wifi_manager.c" "timezone.c" # ai-generated: no rewrites. service: Cursor. family: Grok 4.7
     INCLUDE_DIRS "."
     REQUIRES ui chronodot esp_lcd espressif__esp_lcd_touch_gt911
     PRIV_REQUIRES esp_wifi nvs_flash gcal_oauth gcal_api

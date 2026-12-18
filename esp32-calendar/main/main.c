@@ -10,6 +10,9 @@
 #include "chronodot.h"
 #include "gcal_api.h"
 #include "gcal_oauth.h"
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+#include "timezone.h"
+// ai-generated-end
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -26,6 +29,9 @@
 #include "nvs_flash.h"
 #include "nvs.h"
 #include <string.h>
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+#include <time.h>
+// ai-generated-end
 
 static const char *MAIN_TAG = "main";
 
@@ -64,6 +70,13 @@ static void token_refresh_dialog_forget(lv_event_t * e);
 static void show_clock_setup_dialog(void);
 static void clock_setup_dialog_set_clock(lv_event_t * e);
 static void clock_setup_dialog_later(lv_event_t * e);
+static esp_err_t apply_chronodot_local_to_system(uint8_t year, uint8_t month, uint8_t day,
+                                                 uint8_t hour, uint8_t minute, uint8_t second);
+static void timezone_screen_create(void);
+static void ui_event_Screen2_Timezone_clicked(lv_event_t * e);
+static lv_obj_t *g_timezone_screen = NULL;
+static lv_obj_t *g_timezone_dropdown = NULL;
+static lv_obj_t *g_timezone_dst_checkbox = NULL;
 // ai-generated-end
 
 // Global variables for deferred event loading
@@ -545,7 +558,7 @@ static void chronodot_update_timer_callback(void* arg)
 
 // ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
     if (chronodot_clock_is_set()) {
-        chronodot_apply_system_time(year, month, day, hour, minute, second);
+        apply_chronodot_local_to_system(year, month, day, hour, minute, second);
     }
 // ai-generated-end
     
@@ -1658,7 +1671,7 @@ static void ui_event_Screen5_Save_clicked(lv_event_t * e)
             ESP_LOGE(MAIN_TAG, "Failed to set time on Chronodot");
 // ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
         } else {
-            chronodot_apply_system_time(year, month, day, hour, minute, second);
+            apply_chronodot_local_to_system(year, month, day, hour, minute, second);
 // ai-generated-end
         }
         
@@ -1868,6 +1881,142 @@ static void show_clock_setup_dialog(void)
 
     lvgl_port_unlock();
 }
+
+static esp_err_t apply_chronodot_local_to_system(uint8_t year, uint8_t month, uint8_t day,
+                                                 uint8_t hour, uint8_t minute, uint8_t second)
+{
+    time_t utc = timezone_local_to_utc(2000 + year, month, day, hour, minute, second);
+    if (utc < 0) {
+        ESP_LOGE(MAIN_TAG, "Failed to convert Chronodot local time to UTC");
+        return ESP_FAIL;
+    }
+
+    struct tm utc_tm;
+    if (gmtime_r(&utc, &utc_tm) == NULL) {
+        ESP_LOGE(MAIN_TAG, "Failed to split UTC time");
+        return ESP_FAIL;
+    }
+
+    return chronodot_apply_system_time((uint8_t)((utc_tm.tm_year + 1900) % 100),
+                                       (uint8_t)(utc_tm.tm_mon + 1),
+                                       (uint8_t)utc_tm.tm_mday,
+                                       (uint8_t)utc_tm.tm_hour,
+                                       (uint8_t)utc_tm.tm_min,
+                                       (uint8_t)utc_tm.tm_sec);
+}
+
+static void timezone_screen_refresh(void)
+{
+    if (g_timezone_dropdown) {
+        lv_dropdown_set_selected(g_timezone_dropdown, (uint16_t)timezone_selected_index());
+    }
+    if (g_timezone_dst_checkbox) {
+        if (timezone_dst_enabled()) {
+            lv_obj_add_state(g_timezone_dst_checkbox, LV_STATE_CHECKED);
+        } else {
+            lv_obj_clear_state(g_timezone_dst_checkbox, LV_STATE_CHECKED);
+        }
+    }
+}
+
+static void ui_event_Screen2_Timezone_clicked(lv_event_t * e)
+{
+    ESP_LOGI(MAIN_TAG, "Timezone button clicked");
+    timezone_screen_refresh();
+    lv_scr_load(g_timezone_screen);
+}
+
+static void ui_event_Timezone_Save_clicked(lv_event_t * e)
+{
+    int index = (int)lv_dropdown_get_selected(g_timezone_dropdown);
+    bool dst_enabled = lv_obj_has_state(g_timezone_dst_checkbox, LV_STATE_CHECKED);
+    if (timezone_save(index, dst_enabled) != ESP_OK) {
+        ESP_LOGE(MAIN_TAG, "Failed to save timezone settings");
+        return;
+    }
+
+    if (chronodot_clock_is_set()) {
+        uint8_t year, month, day, hour, minute, second;
+        if (chronodot_get_time(&year, &month, &day, &hour, &minute, &second) == ESP_OK) {
+            apply_chronodot_local_to_system(year, month, day, hour, minute, second);
+        }
+    }
+
+    lv_scr_load(ui_Screen2);
+}
+
+static void ui_event_Timezone_Back_clicked(lv_event_t * e)
+{
+    lv_scr_load(ui_Screen2);
+}
+
+static void timezone_screen_create(void)
+{
+    lv_obj_t *btn = lv_btn_create(ui_Container6);
+    lv_obj_set_width(btn, LV_SIZE_CONTENT);
+    lv_obj_set_height(btn, LV_SIZE_CONTENT);
+    lv_obj_add_flag(btn, LV_OBJ_FLAG_SCROLL_ON_FOCUS);
+    lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_left(btn, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_right(btn, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_top(btn, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_bottom(btn, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    lv_obj_t *btn_label = lv_label_create(btn);
+    lv_obj_set_align(btn_label, LV_ALIGN_CENTER);
+    lv_label_set_text(btn_label, "Set timezone");
+    lv_obj_add_event_cb(btn, ui_event_Screen2_Timezone_clicked, LV_EVENT_CLICKED, NULL);
+
+    g_timezone_screen = lv_obj_create(NULL);
+    lv_obj_clear_flag(g_timezone_screen, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t *title = lv_label_create(g_timezone_screen);
+    lv_obj_set_align(title, LV_ALIGN_TOP_MID);
+    lv_obj_set_y(title, 5);
+    lv_label_set_text(title, "Timezone");
+
+    lv_obj_t *zone_label = lv_label_create(g_timezone_screen);
+    lv_obj_align(zone_label, LV_ALIGN_TOP_MID, 0, 70);
+    lv_label_set_text(zone_label, "Timezone");
+
+    char options[512];
+    options[0] = '\0';
+    for (int i = 0; i < timezone_count(); i++) {
+        if (i > 0) {
+            strncat(options, "\n", sizeof(options) - strlen(options) - 1);
+        }
+        strncat(options, timezone_label(i), sizeof(options) - strlen(options) - 1);
+    }
+
+    g_timezone_dropdown = lv_dropdown_create(g_timezone_screen);
+    lv_obj_set_width(g_timezone_dropdown, 420);
+    lv_obj_align(g_timezone_dropdown, LV_ALIGN_TOP_MID, 0, 100);
+    lv_dropdown_set_options(g_timezone_dropdown, options);
+
+    g_timezone_dst_checkbox = lv_checkbox_create(g_timezone_screen);
+    lv_checkbox_set_text(g_timezone_dst_checkbox, "Automatically adjust for daylight saving time");
+    lv_obj_align(g_timezone_dst_checkbox, LV_ALIGN_TOP_MID, 0, 170);
+
+    lv_obj_t *save_btn = lv_btn_create(g_timezone_screen);
+    lv_obj_set_width(save_btn, 140);
+    lv_obj_set_height(save_btn, 50);
+    lv_obj_align(save_btn, LV_ALIGN_BOTTOM_LEFT, 40, -30);
+    lv_obj_t *save_label = lv_label_create(save_btn);
+    lv_label_set_text(save_label, "Save");
+    lv_obj_center(save_label);
+    lv_obj_add_event_cb(save_btn, ui_event_Timezone_Save_clicked, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *back_btn = lv_btn_create(g_timezone_screen);
+    lv_obj_set_width(back_btn, 140);
+    lv_obj_set_height(back_btn, 50);
+    lv_obj_align(back_btn, LV_ALIGN_BOTTOM_RIGHT, -40, -30);
+    lv_obj_t *back_label = lv_label_create(back_btn);
+    lv_label_set_text(back_label, "Back");
+    lv_obj_center(back_label);
+    lv_obj_add_event_cb(back_btn, ui_event_Timezone_Back_clicked, LV_EVENT_CLICKED, NULL);
+
+    timezone_screen_refresh();
+}
 // ai-generated-end
 
 void app_main()
@@ -1876,12 +2025,19 @@ void app_main()
     ESP_ERROR_CHECK(wifi_manager_init());
 
 // ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    ESP_ERROR_CHECK(timezone_init());
+
     // I2C is started by the LCD init. Chronodot reads must happen after that.
     waveshare_esp32_s3_rgb_lcd_init();
     wavesahre_rgb_lcd_bl_on();
 
     ESP_ERROR_CHECK(chronodot_init());
-    if (chronodot_sync_system_time() != ESP_OK) {
+    if (chronodot_clock_is_set()) {
+        uint8_t year, month, day, hour, minute, second;
+        if (chronodot_get_time(&year, &month, &day, &hour, &minute, &second) == ESP_OK) {
+            apply_chronodot_local_to_system(year, month, day, hour, minute, second);
+        }
+    } else {
         ESP_LOGW(MAIN_TAG, "Chronodot clock is not set; system time was not loaded");
     }
 // ai-generated-end
@@ -1951,6 +2107,10 @@ void app_main()
         lv_obj_add_event_cb(ui_Button6, ui_event_Screen2_OAuth_clicked, LV_EVENT_CLICKED, NULL);
         lv_obj_add_event_cb(ui_Button15, ui_event_Screen2_Calendars_clicked, LV_EVENT_CLICKED, NULL);
         lv_obj_add_event_cb(ui_Button17, ui_event_Screen2_WiFiPower_clicked, LV_EVENT_CLICKED, NULL);
+
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+        timezone_screen_create();
+// ai-generated-end
         
         // Gray out "Select Google Calendars" button if OAuth is not set up
         if (!gcal_oauth_is_authenticated()) {

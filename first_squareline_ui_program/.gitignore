@@ -1,6 +1,0 @@
-build
-*.env*
-# sdkconfig
-sdkconfig.defaults
-# sdconfig.old
-components/gcal_oauth/secrets.h

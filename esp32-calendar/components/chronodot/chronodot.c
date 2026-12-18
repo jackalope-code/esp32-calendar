@@ -142,6 +142,9 @@ esp_err_t chronodot_apply_system_time(uint8_t year, uint8_t month, uint8_t day,
     t.tm_sec = second;
     t.tm_isdst = -1;
 
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    // Fields are UTC after timezone conversion. timezone_init sets TZ to UTC0.
+// ai-generated-end
     time_t epoch = mktime(&t);
     if (epoch < 0) {
         ESP_LOGE(TAG, "Failed to convert Chronodot time to system time");
