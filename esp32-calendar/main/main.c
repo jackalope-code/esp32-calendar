@@ -74,6 +74,8 @@ static esp_err_t apply_chronodot_local_to_system(uint8_t year, uint8_t month, ui
                                                  uint8_t hour, uint8_t minute, uint8_t second);
 static void timezone_screen_create(void);
 static void ui_event_Screen2_Timezone_clicked(lv_event_t * e);
+static void ui_event_Screen1_PrevDay_clicked(lv_event_t * e);
+static void ui_event_Screen1_NextDay_clicked(lv_event_t * e);
 static lv_obj_t *g_timezone_screen = NULL;
 static lv_obj_t *g_timezone_dropdown = NULL;
 static lv_obj_t *g_timezone_dst_checkbox = NULL;
@@ -1233,6 +1235,9 @@ static void ui_event_Calendar3_value_changed(lv_event_t * e)
     }
     
     // Load events for the selected date
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    g_calendar_showed_date.day = day;
+// ai-generated-end
     load_events_for_date(g_calendar_showed_date.year, g_calendar_showed_date.month, day);
     
     // Highlight the selected date using lv_async_call to avoid LVGL context issues
@@ -1243,6 +1248,84 @@ static void ui_event_Calendar3_value_changed(lv_event_t * e)
     
     lv_async_call(highlight_date_async_cb, &highlight_date);
 }
+
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+static int calendar_days_in_month(int year, int month)
+{
+    static const int days[] = {0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month == 2) {
+        bool leap = ((year % 4) == 0 && (year % 100) != 0) || ((year % 400) == 0);
+        return leap ? 29 : 28;
+    }
+    if (month < 1 || month > 12) {
+        return 30;
+    }
+    return days[month];
+}
+
+static void calendar_select_date(int year, int month, int day)
+{
+    bool month_changed = (g_calendar_showed_date.year != year) ||
+                         (g_calendar_showed_date.month != month);
+
+    g_calendar_showed_date.year = year;
+    g_calendar_showed_date.month = month;
+    g_calendar_showed_date.day = day;
+
+    lv_calendar_set_showed_date(ui_Calendar3, year, month);
+    if (month_changed) {
+        load_month_events(year, month);
+    }
+
+    load_events_for_date(year, month, day);
+
+    static lv_calendar_date_t highlight_date;
+    highlight_date.year = year;
+    highlight_date.month = month;
+    highlight_date.day = day;
+    lv_async_call(highlight_date_async_cb, &highlight_date);
+}
+
+static void ui_event_Screen1_PrevDay_clicked(lv_event_t * e)
+{
+    int year = g_calendar_showed_date.year;
+    int month = g_calendar_showed_date.month;
+    int day = g_calendar_showed_date.day;
+
+    day--;
+    if (day < 1) {
+        month--;
+        if (month < 1) {
+            month = 12;
+            year--;
+        }
+        day = calendar_days_in_month(year, month);
+    }
+
+    ESP_LOGI(MAIN_TAG, "Previous day: %04d-%02d-%02d", year, month, day);
+    calendar_select_date(year, month, day);
+}
+
+static void ui_event_Screen1_NextDay_clicked(lv_event_t * e)
+{
+    int year = g_calendar_showed_date.year;
+    int month = g_calendar_showed_date.month;
+    int day = g_calendar_showed_date.day;
+
+    day++;
+    if (day > calendar_days_in_month(year, month)) {
+        day = 1;
+        month++;
+        if (month > 12) {
+            month = 1;
+            year++;
+        }
+    }
+
+    ESP_LOGI(MAIN_TAG, "Next day: %04d-%02d-%02d", year, month, day);
+    calendar_select_date(year, month, day);
+}
+// ai-generated-end
 
 // Event handler for Screen2 Back button
 static void ui_event_Screen2_Back_clicked(lv_event_t * e)
@@ -2079,6 +2162,10 @@ void app_main()
         
         // Register event handlers for Screen1
         lv_obj_add_event_cb(ui_SettingsButton, ui_event_Screen1_Settings_clicked, LV_EVENT_CLICKED, NULL);
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+        lv_obj_add_event_cb(ui_BackScreenButton, ui_event_Screen1_PrevDay_clicked, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(ui_NextScreenButtonText, ui_event_Screen1_NextDay_clicked, LV_EVENT_CLICKED, NULL);
+// ai-generated-end
         
         // Register calendar date selection event handler (Phase 1: logging only)
         lv_obj_add_event_cb(ui_Calendar3, ui_event_Calendar3_value_changed, LV_EVENT_VALUE_CHANGED, NULL);

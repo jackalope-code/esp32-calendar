@@ -33,11 +33,13 @@ The project code is written for ESP-IDF v5.5 with LVGL 8.x APIs. It is **not com
    ```cmd
    C:\esp\v5.5.4\esp-idf\export.bat
    ```
-3. Navigate to the project directory and build:
+<!-- ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7 -->
+3. Navigate to the `esp32-calendar` project directory and build:
    ```cmd
-   cd c:\Users\seand\Documents\Code\esp32-s3-touch-lcd-5\first_squareline_ui_program
+   cd esp32-calendar
    idf.py build
    ```
+<!-- ai-generated-end -->
 
 ### Multi-Version ESP-IDF Setup
 
@@ -200,7 +202,9 @@ If the oscillator-stop flag is set, the I2C read fails, or the stored date is in
 
 While the device is running, the Chronodot is read about every five seconds. When the minute changes, the system clock is set from the Chronodot again so it stays aligned with the RTC.
 
-The Chronodot stores the local date and time entered on the device. Settings includes **Set timezone**. The default is Mountain Time (MST) with daylight-saving adjustment on. The timezone and the daylight-saving checkbox are stored in NVS namespace `tz_cfg`. When the checkbox is on and the selected zone observes US daylight saving time, the conversion adds one hour during daylight saving time. Hawaii, Arizona, and UTC do not observe that rule. The firmware does not contact a time server.
+The Chronodot stores the local date and time entered on the device. Timezone conversion is implemented in firmware: `main/timezone.c` defaults to Mountain Time (MST) with daylight-saving adjustment on, stores `tz_id` and `dst_on` in NVS namespace `tz_cfg`, and converts Chronodot local time to UTC before the ESP system clock is set. When daylight-saving adjustment is on and the selected zone observes US daylight saving time, the conversion adds one hour during daylight saving time. Hawaii, Arizona, and UTC do not observe that rule. The firmware does not contact a time server.
+
+There is no timezone selection support in the UI. `main/main.c` contains a draft Settings button and timezone screen, but that screen is not a finished timezone and daylight-saving UI. A proper timezone and daylight-saving time UI should be added at a future date.
 
 Until the clock is set, Screen1 may not show a valid time, and OAuth cannot trust a stored access-token expiry.
 
