@@ -20,8 +20,8 @@ static const char *TAG = "gcal_oauth";
 #define NVS_KEY_TOKEN_EXPIRY "token_expiry"
 
 // ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
-// gettimeofday is not kept across power-off. Expiry stored from that clock is
-// only comparable once the clock is a real Unix time (2024-01-01 UTC).
+// System time is loaded from the Chronodot at startup when that RTC is set.
+// Until then gettimeofday is not a real Unix time, so expiry cannot be compared.
 #define GCAL_OAUTH_TRUSTED_TIME_MIN 1704067200LL
 // ai-generated-end
 

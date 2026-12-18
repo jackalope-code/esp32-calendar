@@ -162,6 +162,64 @@ If you don't have OAuth2 credentials yet:
 5. Create OAuth2 client ID (Desktop application type)
 6. Copy the Client ID and Client Secret to `secrets.h`
 
+<!-- ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7 -->
+### How OAuth works
+
+The device uses Google's OAuth 2.0 device-code flow. The mobile-phone button on the OAuth screen is not implemented yet.
+
+1. On the device, open Settings, then **Set up OAuth for Google Calendar**, then **Set up OAuth with device code**.
+2. The device POSTs to `https://oauth2.googleapis.com/device/code` with the client ID, the `https://www.googleapis.com/auth/calendar.readonly` scope, and `access_type=offline`.
+3. `prompt=consent` is added only when no refresh token is stored. That asks Google for a new refresh token on a fresh login. It is left off when a refresh token is already stored, and it is never sent on a token-refresh POST.
+4. The screen shows `https://www.google.com/device` and a user code. Complete consent on a phone or computer.
+5. The device polls `https://oauth2.googleapis.com/token` until Google returns an access token and a refresh token, or until the poll times out.
+6. Both tokens, plus the access-token expiry, are stored in NVS namespace `gcal_oauth`, so they survive a power-off.
+
+On later boots, if a refresh token is stored and the access token is missing, expired, or within five minutes of expiry, the device POSTs to `https://oauth2.googleapis.com/token` with `client_id`, `client_secret`, `refresh_token`, and `grant_type=refresh_token`. The same refresh runs before a Calendar API call when the access token needs renewal, and once more if Calendar returns HTTP 401.
+
+Google's refresh response usually contains a new access token and omits `refresh_token`. The stored refresh token is kept in that case. It is replaced only when Google returns a new non-empty refresh token.
+
+If the refresh POST returns HTTP 400 with `invalid_grant`, the stored tokens are cleared and the device asks for a new login. Other refresh failures leave the stored tokens in place so the next attempt can retry.
+
+### OAuth limitations
+
+- Calendar access is read-only (`calendar.readonly`).
+- Login is device-code only. The mobile OAuth button does nothing yet.
+- Access-token buffers are 256 bytes. A longer Google access token would be truncated.
+- A refresh token can stop working if the user revokes access, or if it sits unused long enough for Google to expire it. The device then needs a new device-code login.
+- Token refresh and Calendar calls need WiFi with an IP address.
+- Access-token expiry is compared against the system clock. That clock is loaded from the Chronodot at startup when the RTC has been set. If the clock has not been set, expiry cannot be trusted across a reboot, and the device refreshes the access token instead of relying on the stored expiry.
+- `secrets.h` must contain a client ID and secret for a Google Cloud OAuth client that is allowed to use the device-code flow.
+
+## Clock and Chronodot
+
+The Chronodot (DS3231) is the time source. It has a battery, so a clock that has already been set keeps running across power-off. This firmware does not use NTP or other time servers.
+
+At startup, after the LCD init brings up I2C, the device reads the Chronodot. If the DS3231 oscillator-stop flag is clear and the stored date is valid, that time is copied into the ESP system clock. Screen1, the calendar's "today" date, and OAuth expiry checks then use that time.
+
+If the oscillator-stop flag is set, the I2C read fails, or the stored date is invalid, the clock is treated as unset. After the UI loads, a dialog asks to set the date and time. **Set Clock** opens the date/time screen. **Later** dismisses the dialog. The same screen is available from Settings with **Set date and time**. Saving writes the Chronodot, clears the oscillator-stop flag, and updates the system clock.
+
+While the device is running, the Chronodot is read about every five seconds. When the minute changes, the system clock is set from the Chronodot again so it stays aligned with the RTC.
+
+The Chronodot stores the date and time entered on the device. The firmware does not convert that value through a timezone or daylight-saving rule, and it does not contact a time server.
+
+Until the clock is set, Screen1 may not show a valid time, and OAuth cannot trust a stored access-token expiry.
+
+## WiFi flow
+
+WiFi starts in station mode during boot. Saved SSID and password are loaded from NVS namespace `wifi_creds`. If credentials exist, the device tries to connect, waiting for an IP address, with up to six attempts.
+
+If there are no saved credentials, or auto-connect does not get an IP, the device scans and the user can connect from Settings:
+
+1. Open Settings, then **Set up WiFi network connection**.
+2. The device scans and lists networks with signal strength.
+3. **Refresh networks** scans again. Select a network and tap **Next**.
+4. Enter the password and save. The credentials are stored in NVS and the device connects.
+
+**Change WiFi power usage** turns modem power save on or off and stores that choice in NVS.
+
+OAuth login, token refresh, and Calendar downloads wait until WiFi has an IP address. After a successful token refresh, calendar loading starts if it is not already running.
+<!-- ai-generated-end -->
+
 ## Troubleshooting
 
 ### Common Issues

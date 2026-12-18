@@ -60,6 +60,11 @@ static void ui_event_Screen8_Back_clicked(lv_event_t * e);
 static void show_token_refresh_dialog(void);
 static void token_refresh_dialog_try_again(lv_event_t * e);
 static void token_refresh_dialog_forget(lv_event_t * e);
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+static void show_clock_setup_dialog(void);
+static void clock_setup_dialog_set_clock(lv_event_t * e);
+static void clock_setup_dialog_later(lv_event_t * e);
+// ai-generated-end
 
 // Global variables for deferred event loading
 static int g_load_year = 0;
@@ -537,6 +542,12 @@ static void chronodot_update_timer_callback(void* arg)
         return;
     }
     last_minute = minute;
+
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    if (chronodot_clock_is_set()) {
+        chronodot_apply_system_time(year, month, day, hour, minute, second);
+    }
+// ai-generated-end
     
     if (lvgl_port_lock(10)) {
         lv_obj_t *current_screen = lv_scr_act();
@@ -1645,6 +1656,10 @@ static void ui_event_Screen5_Save_clicked(lv_event_t * e)
         esp_err_t err = chronodot_set_time(year, month, day, hour, minute, second);
         if (err != ESP_OK) {
             ESP_LOGE(MAIN_TAG, "Failed to set time on Chronodot");
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+        } else {
+            chronodot_apply_system_time(year, month, day, hour, minute, second);
+// ai-generated-end
         }
         
         lvgl_port_unlock();
@@ -1760,13 +1775,116 @@ static void token_refresh_dialog_forget(lv_event_t * e)
     ESP_LOGI(MAIN_TAG, "OAuth credentials cleared");
 }
 
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+static lv_obj_t *g_clock_setup_dialog = NULL;
+
+static void clock_setup_dialog_set_clock(lv_event_t * e)
+{
+    ESP_LOGI(MAIN_TAG, "Set Clock clicked");
+
+    if (!lvgl_port_lock(-1)) {
+        ESP_LOGE(MAIN_TAG, "Failed to lock LVGL");
+        return;
+    }
+
+    if (g_clock_setup_dialog) {
+        lv_obj_del(g_clock_setup_dialog);
+        g_clock_setup_dialog = NULL;
+    }
+
+    lvgl_port_unlock();
+
+    populate_screen5_from_chronodot();
+    lv_scr_load(ui_Screen5);
+}
+
+static void clock_setup_dialog_later(lv_event_t * e)
+{
+    ESP_LOGI(MAIN_TAG, "Clock setup dismissed");
+
+    if (!lvgl_port_lock(-1)) {
+        ESP_LOGE(MAIN_TAG, "Failed to lock LVGL");
+        return;
+    }
+
+    if (g_clock_setup_dialog) {
+        lv_obj_del(g_clock_setup_dialog);
+        g_clock_setup_dialog = NULL;
+    }
+
+    lvgl_port_unlock();
+}
+
+static void show_clock_setup_dialog(void)
+{
+    if (!lvgl_port_lock(-1)) {
+        ESP_LOGE(MAIN_TAG, "Failed to lock LVGL for clock setup dialog");
+        return;
+    }
+
+    if (g_clock_setup_dialog) {
+        lv_obj_del(g_clock_setup_dialog);
+        g_clock_setup_dialog = NULL;
+    }
+
+    g_clock_setup_dialog = lv_obj_create(lv_scr_act());
+    lv_obj_set_width(g_clock_setup_dialog, 320);
+    lv_obj_set_height(g_clock_setup_dialog, 180);
+    lv_obj_center(g_clock_setup_dialog);
+    lv_obj_set_style_bg_color(g_clock_setup_dialog, lv_color_hex(0x2C2C2C), 0);
+    lv_obj_set_style_bg_opa(g_clock_setup_dialog, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(g_clock_setup_dialog, 2, 0);
+    lv_obj_set_style_border_color(g_clock_setup_dialog, lv_color_hex(0x4CAF50), 0);
+    lv_obj_set_style_radius(g_clock_setup_dialog, 10, 0);
+
+    lv_obj_t *label = lv_label_create(g_clock_setup_dialog);
+    lv_label_set_text(label, "The clock is not set.\nSet the date and time.");
+    lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_align(label, LV_ALIGN_TOP_MID, 0, 20);
+
+    lv_obj_t *set_btn = lv_btn_create(g_clock_setup_dialog);
+    lv_obj_set_width(set_btn, 120);
+    lv_obj_set_height(set_btn, 40);
+    lv_obj_set_style_bg_color(set_btn, lv_color_hex(0x4CAF50), 0);
+    lv_obj_align(set_btn, LV_ALIGN_BOTTOM_LEFT, 20, -20);
+
+    lv_obj_t *set_label = lv_label_create(set_btn);
+    lv_label_set_text(set_label, "Set Clock");
+    lv_obj_center(set_label);
+    lv_obj_set_style_text_color(set_label, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_add_event_cb(set_btn, clock_setup_dialog_set_clock, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t *later_btn = lv_btn_create(g_clock_setup_dialog);
+    lv_obj_set_width(later_btn, 120);
+    lv_obj_set_height(later_btn, 40);
+    lv_obj_set_style_bg_color(later_btn, lv_color_hex(0x757575), 0);
+    lv_obj_align(later_btn, LV_ALIGN_BOTTOM_RIGHT, -20, -20);
+
+    lv_obj_t *later_label = lv_label_create(later_btn);
+    lv_label_set_text(later_label, "Later");
+    lv_obj_center(later_label);
+    lv_obj_set_style_text_color(later_label, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_add_event_cb(later_btn, clock_setup_dialog_later, LV_EVENT_CLICKED, NULL);
+
+    lvgl_port_unlock();
+}
+// ai-generated-end
+
 void app_main()
 {
     // Initialize WiFi manager
     ESP_ERROR_CHECK(wifi_manager_init());
-    
-    // Initialize Chronodot
+
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    // I2C is started by the LCD init. Chronodot reads must happen after that.
+    waveshare_esp32_s3_rgb_lcd_init();
+    wavesahre_rgb_lcd_bl_on();
+
     ESP_ERROR_CHECK(chronodot_init());
+    if (chronodot_sync_system_time() != ESP_OK) {
+        ESP_LOGW(MAIN_TAG, "Chronodot clock is not set; system time was not loaded");
+    }
+// ai-generated-end
     
     // Initialize Google Calendar API
     ESP_ERROR_CHECK(gcal_oauth_init());
@@ -1775,10 +1893,6 @@ void app_main()
     // Register callback to start calendar initialization after token refresh
     // Must be done before WiFi auto-connect since WiFi may connect and trigger refresh immediately
     gcal_oauth_set_refresh_callback(token_refresh_success_callback);
-    
-    waveshare_esp32_s3_rgb_lcd_init(); // Initialize the Waveshare ESP32-S3 RGB LCD
-    wavesahre_rgb_lcd_bl_on();  //Turn on the screen backlight
-    // wavesahre_rgb_lcd_bl_off(); //Turn off the screen backlight
     
     ESP_LOGI(MAIN_TAG, "Display SquareLine UI");
     // Lock the mutex due to the LVGL APIs are not thread-safe
@@ -1879,6 +1993,12 @@ void app_main()
         // Release the mutex
         lvgl_port_unlock();
     }
+
+// ai-generated-start: no rewrites. service: Cursor. family: Grok 4.7
+    if (!chronodot_clock_is_set()) {
+        show_clock_setup_dialog();
+    }
+// ai-generated-end
     
     // Auto-connect to saved WiFi network (non-blocking, runs in background)
     wifi_auto_connect();
